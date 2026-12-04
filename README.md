@@ -65,7 +65,7 @@ Escolhas que moldam a SPA — cada uma com o porquê, inclusive as limitações.
 - **Perfil do usuário** — nome, e-mail, avatar e links, com skeleton durante o carregamento e botão de nova tentativa em caso de erro.
 - **Upload de avatar** com `FormData`; inicial do nome como fallback quando não há foto.
 - **Profissão editável** — grava no `onBlur` do campo.
-- **Copiar link público** pela Clipboard API.
+- **Copiar link público** pela Clipboard API, e um botão **"Ver perfil público ↗"** no topo que abre `/p/<id do usuário>` em nova aba.
 
 ### Links
 
@@ -76,8 +76,8 @@ Escolhas que moldam a SPA — cada uma com o porquê, inclusive as limitações.
 
 ### Perfil público
 
-- **Rota por id** (`/p/:id`) com TanStack Query e estado de erro dedicado.
-- **Rota por username** (`/p/:username`) como implementação alternativa.
+- **Rota por id** (`/p/:id`) — o endereço que o botão "Ver perfil público" do dashboard abre e que o dono compartilha. Usa TanStack Query e tem estado de erro dedicado.
+- **Rota por username** (`/p/:username`) como implementação alternativa, preservada de uma exploração de URLs amigáveis.
 - **Visual terminal** — fonte monoespaçada, tema escuro definido por tokens em `src/index.css`, sem dependência de biblioteca de componentes.
 
 ---
