@@ -28,13 +28,11 @@ Na tela de login há um botão **"Acesso Rápido de Demonstração (1-Clique)"**
 
 ### Telas
 
-| Cadastro | Login |
-|---|---|
-| ![Tela de cadastro do DevLinks](./docs/tela-cadastro.PNG) | ![Tela de login do DevLinks](./docs/tela-login.PNG) |
-
-| Dashboard | Perfil público |
+| Dashboard — o que o dono gerencia | Perfil público — o que o visitante vê |
 |---|---|
 | ![Dashboard do DevLinks](./docs/tela-dashboard.PNG) | ![Perfil público do DevLinks](./docs/tela-perfil-publico.PNG) |
+
+As duas pontas do produto: no dashboard, avatar, profissão e CRUD de links; no perfil público, só o que o visitante precisa. As telas de cadastro e login estão em [`tela-cadastro.PNG`](./docs/tela-cadastro.PNG) e [`tela-login.PNG`](./docs/tela-login.PNG).
 
 ---
 
