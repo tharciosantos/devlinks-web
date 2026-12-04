@@ -1,282 +1,192 @@
 # DevLinks Web
 
-Interface front-end do projeto DevLinks para cadastro, login e gerenciamento de uma página pública de links. A aplicação consome a DevLinks API para autenticação, consulta de perfil, upload de avatar e operações sobre links.
+**SPA de perfis e links** — cadastro, login e um dashboard para gerenciar uma página pública pessoal. React 19, Vite 8, TanStack Query, React Router e Tailwind CSS 4, consumindo a [DevLinks API](https://github.com/tharciosantos/devlinks-api).
 
 [![Pipeline E2E](https://github.com/tharciosantos/devlinks-web/actions/workflows/cypress.yml/badge.svg)](https://github.com/tharciosantos/devlinks-web/actions/workflows/cypress.yml)
+[![React 19](https://img.shields.io/badge/React-19-61dafb)](https://react.dev)
+[![Vite 8](https://img.shields.io/badge/Vite-8-646cff)](https://vite.dev)
+[![Cypress](https://img.shields.io/badge/E2E-Cypress-17202C)](https://www.cypress.io)
 
-## Status do projeto
+Um desenvolvedor quer uma página só com seus links — GitHub, LinkedIn, portfólio — e um avatar, sem depender de Linktree. A DevLinks Web é a interface: login, dashboard com upload de foto e CRUD de links, e uma página pública que qualquer pessoa abre digitando o id do usuário na URL.
 
-**Em evolução, com versão disponível em produção.**
+**Projeto pessoal de portfólio**, com deploy ativo na Vercel e consumindo a API em produção.
 
-Os fluxos principais de autenticação, gerenciamento de links, avatar e visualização do perfil público estão implementados. Melhorias relacionadas a testes, configuração de ambiente e refinamento da interface permanecem planejadas.
-
-## Objetivo do projeto
-
-O DevLinks Web foi criado para oferecer uma interface em que usuários possam manter uma página pública com seus principais links. Após o cadastro e o login, o usuário pode visualizar os dados do perfil, enviar um avatar, adicionar ou excluir links e compartilhar a URL pública.
-
-O projeto também tem como objetivo praticar integração entre front-end e API, roteamento no cliente, consumo de autenticação JWT, gerenciamento de dados assíncronos, upload de arquivos e testes de fluxo com Cypress.
+---
 
 ## Demonstração
 
-- **Aplicação front-end em produção:** [https://devlinks-web-api.vercel.app/](https://devlinks-web-api.vercel.app/)
-- **Repositório do front-end:** [https://github.com/tharciosantos/devlinks-web](https://github.com/tharciosantos/devlinks-web)
-- **API em produção:** [https://minha-api-lih7.onrender.com](https://minha-api-lih7.onrender.com)
-- **Repositório da API:** [https://github.com/tharciosantos/devlinks-api](https://github.com/tharciosantos/devlinks-api)
+| | |
+|---|---|
+| **Aplicação** | [devlinks-web-api.vercel.app](https://devlinks-web-api.vercel.app/) |
+| **API** | [minha-api-lih7.onrender.com](https://minha-api-lih7.onrender.com) ([repo](https://github.com/tharciosantos/devlinks-api)) |
 
-### Cadastro
+Na tela de login há um botão **"Acesso Rápido de Demonstração (1-Clique)"** que entra numa conta com links já cadastrados.
 
-![Tela de cadastro do DevLinks](./docs/tela-cadastro.PNG)
+> A API roda no plano gratuito do Render, que suspende a instância após **15 minutos sem acesso**.
+> A primeira ação depois disso — um login, um link novo — pode levar **20 a 30 segundos**. Se o botão
+> de demonstração demorar, é o cold start da API, não o front-end.
 
-### Login
+### Telas
 
-![Tela de login do DevLinks](./docs/tela-login.PNG)
+| Cadastro | Login |
+|---|---|
+| ![Tela de cadastro do DevLinks](./docs/tela-cadastro.PNG) | ![Tela de login do DevLinks](./docs/tela-login.PNG) |
+
+| Dashboard | Perfil público |
+|---|---|
+| ![Dashboard do DevLinks](./docs/tela-dashboard.PNG) | ![Perfil público do DevLinks](./docs/tela-perfil-publico.PNG) |
+
+---
+
+## Decisões de Projeto
+
+Escolhas que moldam a SPA — cada uma com o porquê, inclusive as limitações.
+
+| Decisão | O que foi feito | Por quê |
+|---|---|---|
+| **TanStack Query como fonte de verdade do servidor** | `meu-perfil` é uma `useQuery`; upload, link e profissão são `useMutation` que invalidam a mesma chave no sucesso | Sem invalidação, a tela mostrava o dado antigo depois do upload — o usuário trocava a foto e continuava vendo a anterior. Invalidar a `queryKey` faz uma única fonte atualizar a interface toda: avatar, lista e contador de links |
+| **Axios interceptando o JWT** | O request interceptor lê o token e injeta `Authorization: Bearer`; o response interceptor transforma `data.message` em toast | Cada página chamando o token à mão é uma chance de esquecer numa rota nova. O interceptor garante que nenhuma chamada autenticada saia sem token, e centraliza o erro numa mensagem só |
+| **Guarda de rota só pela presença do token** | `RotaPrivada` redireciona para `/` se não há token no `localStorage` | O front não consegue validar um JWT — quem valida é a API. A guarda evita abrir uma tela que já nasceria vazia; o 401 da API é a barreira real. A limitação está declarada: com token expirado, a tela abre e o erro aparece na primeira consulta |
+| **Validação de URL no cliente antes de enviar** | `urlSegura()` aceita apenas `http:` e `https:`; `new URL()` barra o resto | O `<a href>` da página pública renderiza o link como está. Sem filtro, um `javascript:` salvo na API viraria XSS quando alguém abrisse o perfil. A API também valida, mas aqui é a barreira que protege quem abre a página |
+| **Dois routers de perfil reaproveitando a view** | `/p/:id` busca com TanStack Query; `/p/:username` com `useState`/`useEffect`. Os dois renderizam o mesmo `PerfilPublicoView` | A `:id` é a rota que o dashboard compartilha. A `:username` ficou de uma exploração de URLs amigáveis e manteve o estado manual — é uma duplicação consciente, com consolidação em aberto |
+
+---
+
+## Funcionalidades
+
+### Autenticação
+
+- **Cadastro** com nome, e-mail e senha validados pela API.
+- **Login** com e-mail e senha, mais o botão de **demonstração em 1 clique**.
+- **Token no `localStorage`** (`meu_token_vip`), injetado pelo interceptor do Axios.
+- **Logout** removendo o token e voltando ao login.
+- **Rota privada** para `/dashboard`, condicionada à presença do token.
 
 ### Dashboard
 
-![Dashboard do DevLinks](./docs/tela-dashboard.PNG)
+- **Perfil do usuário** — nome, e-mail, avatar e links, com skeleton durante o carregamento e botão de nova tentativa em caso de erro.
+- **Upload de avatar** com `FormData`; inicial do nome como fallback quando não há foto.
+- **Profissão editável** — grava no `onBlur` do campo.
+- **Copiar link público** pela Clipboard API.
+
+### Links
+
+- **Adição** com título e URL (validada como `http`/`https` no cliente e na API).
+- **Listagem em cards**, com abertura em nova aba.
+- **Exclusão** com confirmação nativa.
+- **Cache invalidado** após cada mutação — a interface atualiza sem recarregar a página.
 
 ### Perfil público
 
-![Perfil público do DevLinks](./docs/tela-perfil-publico.PNG)
+- **Rota por id** (`/p/:id`) com TanStack Query e estado de erro dedicado.
+- **Rota por username** (`/p/:username`) como implementação alternativa.
+- **Visual terminal** — fonte monoespaçada, tema escuro definido por tokens em `src/index.css`, sem dependência de biblioteca de componentes.
 
-## Funcionalidades implementadas
+---
 
-### Autenticação e navegação
+## Stack
 
-- Cadastro de usuário por nome, e-mail e senha por meio da DevLinks API.
-- Login com e-mail e senha.
-- Armazenamento do token JWT retornado pela API no `localStorage`.
-- Inclusão automática do token no cabeçalho `Authorization` das requisições feitas pela instância Axios.
-- Rota de dashboard condicionada à existência do token no navegador.
-- Logout com remoção do token e retorno à tela de login.
+| Camada | Tecnologia |
+|---|---|
+| UI | React 19 |
+| Build | Vite 8 |
+| Rotas | React Router 7 |
+| Estado do servidor | TanStack Query 5 |
+| HTTP | Axios, com interceptores de token e erro |
+| Estilo | Tailwind CSS 4 (`@theme` com tokens de cor) |
+| Feedback | React Hot Toast |
+| E2E | Cypress 15 + GitHub Actions |
+| Deploy | Vercel (SPA com rewrite em `vercel.json`) |
 
-> A autenticação é fornecida pela DevLinks API. No front-end, o componente de rota privada verifica apenas a existência do token no `localStorage`; a validação efetiva do JWT ocorre nas rotas protegidas da API.
+---
 
-### Dashboard e perfil
+## Como Executar Localmente
 
-- Consulta dos dados do usuário autenticado.
-- Exibição de nome, e-mail, avatar e links no dashboard.
-- Estado de carregamento com skeleton screen.
-- Mensagem de erro e opção de nova tentativa quando o perfil não pode ser carregado.
-- Upload de avatar com `FormData` para o endpoint da API.
-- Exibição da inicial do nome quando o usuário não possui avatar.
-
-### Gerenciamento de links
-
-- Cadastro de links com título e URL.
-- Listagem dos links associados ao perfil.
-- Exclusão de links com confirmação.
-- Atualização dos dados exibidos após upload, criação ou exclusão por invalidação do cache do TanStack Query.
-- Geração da URL do perfil público a partir do identificador do usuário.
-- Cópia da URL pública para a área de transferência.
-
-### Perfil público e interface
-
-O projeto possui **duas rotas de perfil público** com implementações diferentes:
-
-- **Rota por ID:** `/p/:id` → `PerfilPublico.jsx`
-  - Usa TanStack Query para gerenciamento de estado
-  - Busca dados via `fetch()` com URL da API a partir de `VITE_API_URL`
-  - Exibe nome, avatar e links do perfil
-
-- **Rota por username:** `/p/:username` → `PublicProfile.jsx`
-  - Usa `useState` e `useEffect` para gerenciamento de estado
-  - Busca dados via `fetch()` com URL da API a partir de `VITE_API_URL`
-  - Exibe username, avatar e links do perfil
-
-> **Nota:** Ambas as rotas funcionam, mas `PerfilPublico.jsx` é a implementação mais moderna (usa TanStack Query). `PublicProfile.jsx` é uma implementação alternativa que pode ser consolidada no futuro.
-
-- Abertura dos links em uma nova aba.
-- Notificações de sucesso e erro com React Hot Toast.
-- Layout responsivo construído com Tailwind CSS.
-- Reescrita de rotas na Vercel para suporte à navegação da SPA.
-
-## Tecnologias utilizadas
-
-### Front-end
-
-- React 19
-- Vite 8
-- React Router
-- Tailwind CSS 4
-
-### Comunicação e estado assíncrono
-
-- Axios
-- TanStack Query (React Query)
-- Fetch API no perfil público
-
-### Interface
-
-- React Hot Toast
-- Clipboard API do navegador
-- FormData para envio do avatar
-
-### Testes e qualidade
-
-- Cypress
-- ESLint
-- GitHub Actions
-
-### Deploy
-
-- Vercel para o front-end
-- Render para a API consumida pela aplicação
-
-> O banco de dados, a emissão e validação do JWT e o envio do avatar ao Cloudinary são responsabilidades da DevLinks API, não deste repositório front-end.
-
-## Estrutura geral do projeto
-
-```text
-devlinks-web/
-├── .github/
-│   └── workflows/
-│       └── cypress.yml          # Pipeline E2E executada em pushes para main
-├── cypress/
-│   ├── e2e/
-│   │   └── login.cy.js          # Fluxos de login e gerenciamento de links
-│   └── support/                 # Arquivos de suporte do Cypress
-├── docs/                        # Imagens utilizadas no README
-├── public/                      # Arquivos estáticos
-├── src/
-│   ├── components/
-│   │   ├── PublicProfile.jsx    # Perfil público por username (useState + fetch)
-│   │   ├── RotaPrivada.jsx      # Guard de autenticacao
-│   │   └── SkeletonDashboard.jsx # Loading skeleton do dashboard
-│   ├── pages/
-│   │   ├── Cadastro.jsx         # Tela de cadastro
-│   │   ├── Dashboard.jsx        # Painel autenticado (upload foto, CRUD links)
-│   │   ├── Login.jsx            # Tela de login
-│   │   └── PerfilPublico.jsx    # Perfil público por ID (TanStack Query + fetch)
-│   ├── services/
-│   │   └── api.js               # Instância Axios e interceptadores
-│   ├── App.jsx                  # Rotas da aplicação
-│   ├── index.css                # Estilos globais e tokens de design
-│   └── main.jsx                 # Inicialização do React e do Query Client
-├── .env.example                 # Exemplo de variáveis de ambiente (VITE_API_URL)
-├── cypress.config.js            # Configuração do Cypress
-├── vercel.json                  # Reescrita de rotas da SPA
-└── vite.config.js               # Configuração do Vite e Tailwind CSS
-```
-
-## Como executar localmente
-
-### Pré-requisitos
-
-- Node.js 20 ou superior
-- npm
-- DevLinks API em execução localmente ou uma URL acessível da API
-
-### 1. Clone o repositório
+**Pré-requisitos:** Node.js 22+ e uma DevLinks API acessível — local ou a publicada no Render.
 
 ```bash
 git clone https://github.com/tharciosantos/devlinks-web.git
 cd devlinks-web
-```
-
-### 2. Instale as dependências
-
-```bash
 npm install
+cp .env.example .env        # ou: Copy-Item .env.example .env (PowerShell)
+npm run dev                 # http://localhost:5173
 ```
 
-### 3. Configure o ambiente
+### Variáveis de ambiente
 
-Crie um arquivo `.env` na raiz do projeto:
+| Variável | Descrição |
+|---|---|
+| `VITE_API_URL` | URL base da API (`http://localhost:3000` ou `https://minha-api-lih7.onrender.com`) |
 
-```env
-VITE_API_URL=http://localhost:3000
-```
+O Axios cai em `http://localhost:3000` quando a variável não existe, mas **as páginas de perfil público leem `VITE_API_URL` direto** — sem ela, `/p/:id` e `/p/:username` não carregam. Configure sempre.
 
-Para consumir a API publicada no Render:
+Para subir a API localmente, o passo a passo está no [README da DevLinks API](https://github.com/tharciosantos/devlinks-api#como-executar-localmente).
 
-```env
-VITE_API_URL=https://minha-api-lih7.onrender.com
-```
-
-### 4. Inicie a aplicação
-
-```bash
-npm run dev
-```
-
-O Vite informará a URL local no terminal, normalmente [http://localhost:5173](http://localhost:5173).
-
-### Scripts disponíveis
+### Scripts
 
 | Comando | Descrição |
-| --- | --- |
-| `npm run dev` | Inicia o servidor de desenvolvimento. |
-| `npm run build` | Gera o build de produção. |
-| `npm run lint` | Executa o ESLint. |
-| `npm run preview` | Executa localmente o build gerado. |
+|---|---|
+| `npm run dev` | Vite em modo desenvolvimento |
+| `npm run build` | Build de produção em `dist/` |
+| `npm run preview` | Serve o build localmente |
+| `npm run lint` | ESLint (flat config, com plugins de React e Cypress) |
+| `npx cypress open` / `npx cypress run` | Testes E2E, com o `npm run dev` aberto |
 
-## Variáveis de ambiente
+---
 
-| Variável | Finalidade |
-| --- | --- |
-| `VITE_API_URL` | Define a URL base da DevLinks API usada pelo Axios e pelas páginas de perfil público. |
+## Qualidade
 
-Quando `VITE_API_URL` não está definida, a instância Axios utiliza `http://localhost:3000` como fallback. As páginas de perfil público (`/p/:id` e `/p/:username`) utilizam diretamente `VITE_API_URL`, portanto a variável deve ser configurada nesses fluxos.
+O CI (`.github/workflows/cypress.yml`) roda a suíte E2E no Ubuntu a cada push e PR para a `main`, sobe o Vite, aponta `VITE_API_URL` para a API publicada e guarda screenshots quando algo falha.
 
-## Testes
+A suíte tem **2 testes** em `cypress/e2e/login.cy.js`:
 
-O projeto possui uma suíte E2E com Cypress em `cypress/e2e/login.cy.js`.
+1. Login e chegada ao dashboard, com as chamadas de API interceptadas e o status conferido.
+2. Adicionar um link e excluí-lo em seguida, com limpeza do dado ao final.
 
-### Cobertura atual
+**Lacunas declaradas:**
 
-- Login com credenciais de um usuário de teste existente.
-- Verificação do redirecionamento para o dashboard após o login.
-- Confirmação da exibição dos principais controles do dashboard.
-- Adição de um link pela interface.
-- Exclusão do link criado durante o teste.
-- Limpeza do dado criado ao final do fluxo de gerenciamento de links.
+- **Não cobre** cadastro, login inválido, upload de avatar, logout nem o perfil público.
+- **Depende de um usuário de teste e da API externa.** A API é gratuita e pode estar em cold start: por isso o `cy.wait` usa timeout de 30s.
+- **As credenciais do teste estão fixas no arquivo do Cypress.** Isso não vaza segredo de servidor, mas amarra a suíte a uma conta específica. Mover para `cypress.env.json` ou variáveis do CI está nos próximos passos.
+- **Sem testes de componente nem unitários** — o que existe é a suíte E2E.
 
-Os testes atuais não cobrem cadastro, falha de login, upload de avatar, logout ou perfil público.
+---
 
-Para executar o Cypress com a aplicação local em funcionamento:
+## Estrutura
 
-```bash
-npx cypress open
+<details>
+<summary><strong>Árvore de pastas</strong></summary>
+
+```text
+devlinks-web/
+├── src/
+│   ├── pages/             # Login, Cadastro, Dashboard, PerfilPublico
+│   ├── components/        # RotaPrivada, PerfilPublicoView, PublicProfile, SkeletonDashboard
+│   ├── services/api.js    # Instância Axios + interceptores
+│   ├── App.jsx            # Rotas + Toaster
+│   ├── main.jsx           # React, QueryClient e StrictMode
+│   └── index.css          # Tailwind 4 e tokens de tema
+├── cypress/e2e/           # Suíte E2E
+├── docs/                  # Capturas usadas neste README
+├── .github/workflows/     # Pipeline de Cypress
+├── vercel.json            # Rewrite da SPA
+└── vite.config.js
 ```
 
-Ou em modo headless:
+</details>
 
-```bash
-npx cypress run
-```
-
-Não existem scripts específicos do Cypress no `package.json`; os comandos são executados com `npx`.
-
-A pipeline `.github/workflows/cypress.yml` executa os testes E2E em pushes para a branch `main`, inicia o Vite e configura `VITE_API_URL` com a API publicada no Render. A suíte atual depende de um usuário de teste previamente existente e de disponibilidade da API externa.
-
-## Aprendizados
-
-- Desenvolvimento de uma SPA com React e Vite.
-- Navegação no cliente com React Router.
-- Integração do front-end com uma API REST.
-- Consumo de autenticação JWT fornecida pelo back-end.
-- Uso de interceptadores do Axios para envio do token.
-- Gerenciamento de consultas, mutações e cache com TanStack Query.
-- Upload de arquivo com FormData.
-- Criação de rotas públicas e condicionadas à autenticação.
-- Estados de carregamento, erro e feedback visual.
-- Testes de fluxos com Cypress.
-- Execução de testes E2E com GitHub Actions.
-- Deploy de uma SPA na Vercel.
+---
 
 ## Próximos passos
 
-- **Planejado:** ampliar os testes E2E para cadastro, falha de login, avatar, logout e perfil público.
-- **Planejado:** substituir as credenciais fixas da suíte Cypress por dados de teste configuráveis.
-- **Planejado:** adicionar scripts do Cypress ao `package.json`.
-- **Planejado:** melhorar o tratamento de sessão expirada no front-end.
-- **Planejado:** consolidar as duas rotas de perfil público (`PerfilPublico.jsx` e `PublicProfile.jsx`) em uma única implementação.
-- **Planejado:** ampliar a validação e o feedback dos formulários.
+- Ampliar a suíte E2E para cadastro, falha de login, avatar, logout e perfil público.
+- Mover as credenciais do Cypress para variáveis de ambiente do CI.
+- Tratar sessão expirada: ao receber `401`, limpar o token e voltar ao login.
+- Consolidar as duas rotas de perfil público numa implementação.
+- Adicionar scripts de Cypress ao `package.json`.
+
+---
 
 ## Autor
 
-**Nome:** Tharcio Santos  
-**GitHub:** [https://github.com/tharciosantos](https://github.com/tharciosantos)  
-**LinkedIn:** [https://www.linkedin.com/in/tharcio-santos-dev/](https://www.linkedin.com/in/tharcio-santos-dev/)  
-**Portfólio:** [https://tharcio-portfolio.vercel.app/](https://tharcio-portfolio.vercel.app/)
+**Tharcio Santos** — [GitHub](https://github.com/tharciosantos) · [LinkedIn](https://www.linkedin.com/in/tharcio-santos-dev/) · [Portfólio](https://tharcio-portfolio.vercel.app/)
