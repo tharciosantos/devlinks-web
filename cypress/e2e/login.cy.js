@@ -1,11 +1,18 @@
 describe('Fluxo da Plataforma Linktree', () => {
 
+  before(() => {
+    // No CI o scripts/ci-local.sh sobe a API local em memória e injeta as
+    // variáveis; fora do CI, exporte CI_E2E_USER e CI_E2E_PASS no ambiente.
+    expect(Cypress.env('user'), 'CI_E2E_USER ausente/vazio — suba a API local no pipeline (scripts/ci-local.sh) ou exporte CI_E2E_USER no ambiente.').to.be.an('string').and.not.empty;
+    expect(Cypress.env('pass'), 'CI_E2E_PASS ausente/vazio — suba a API local no pipeline (scripts/ci-local.sh) ou exporte CI_E2E_PASS no ambiente.').to.be.an('string').and.not.empty;
+  });
+
   it('Deve fazer login com sucesso e carregar o novo Dashboard', () => {
     cy.intercept('POST', '**/login').as('chamadaDeLogin');
 
     cy.visit('/');
-    cy.get('input[type="email"]').type('tharciosantos09@gmail.com');
-    cy.get('input[type="password"]').type('12345');
+    cy.get('input[type="email"]').type(Cypress.env('user'));
+    cy.get('input[type="password"]').type(Cypress.env('pass'));
     cy.get('button[type="submit"]').click();
 
     cy.wait('@chamadaDeLogin', { timeout: 30000 }).then((interceptacao) => {
@@ -21,8 +28,8 @@ describe('Fluxo da Plataforma Linktree', () => {
     cy.intercept('POST', '**/login').as('chamadaDeLogin');
 
     cy.visit('/');
-    cy.get('input[type="email"]').type('tharciosantos09@gmail.com');
-    cy.get('input[type="password"]').type('12345');
+    cy.get('input[type="email"]').type(Cypress.env('user'));
+    cy.get('input[type="password"]').type(Cypress.env('pass'));
     cy.get('button[type="submit"]').click();
 
     cy.wait('@chamadaDeLogin', { timeout: 30000 });
