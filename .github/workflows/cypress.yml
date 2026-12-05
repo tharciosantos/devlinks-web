@@ -30,11 +30,15 @@ jobs:
         uses: cypress-io/github-action@v7
         with:
           install: npm ci
-          cmd: bash scripts/ci-local.sh
+          start: bash scripts/ci-local.sh
           wait-on: 'http://localhost:5173,http://localhost:3000/'
           wait-on-timeout: 300
         env:
           VITE_API_URL: http://localhost:3000
+          # Identicas aos defaults de scripts/seed-ci.mjs (devlinks-api).
+          # O banco e em memoria e vive so o tempo do job — nao ha dado real.
+          CI_E2E_USER: cypress_ci@devlinks.local
+          CI_E2E_PASS: cypress-ci-local-123
 
       - name: 📸 Salvar Screenshots da Falha
         uses: actions/upload-artifact@v4
