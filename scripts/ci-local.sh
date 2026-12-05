@@ -12,7 +12,12 @@ RAIZ="$(pwd)"
 API_DIR="$RAIZ/api"
 
 cd "$API_DIR"
-npm ci --no-audit --no-fund
+# --legacy-peer-deps: o ci do devlinks-api usa npm ci estrito e o par
+# cloudinary@2 + multer-storage-cloudinary@4 (peer ^1.21.0, nunca atualizado
+# pelo mantenedor) nao resolve sob o npm moderno. Com o flag, o `npm ci`
+# instala exatamente o lockfile e nao recomputa peers — que e o que o runner
+# do GitHub ja fazia por acaso, do jeito fragil.
+npm ci --no-audit --no-fund --legacy-peer-deps
 
 # 1. MongoDB em memória + seed (mantém o processo vivo e grava api/ci.env)
 NODE_ENV=test nohup node scripts/seed-ci.mjs > "$RAIZ/ci-seed.log" 2>&1 &
