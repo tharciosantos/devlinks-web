@@ -23,8 +23,8 @@ jobs:
 
       - name: ⚙️ Configurar Node.js
         uses: actions/setup-node@v4
-          with:
-            node-version: 22
+        with:
+          node-version: 22
 
       - name: 🤖 Executar Testes Cypress
         uses: cypress-io/github-action@v7
