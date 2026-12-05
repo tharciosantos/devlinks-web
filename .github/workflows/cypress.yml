@@ -9,10 +9,17 @@ on:
 jobs:
   testes-e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: 📥 Checkout do código
         uses: actions/checkout@v4
+
+      - name: 📥 Checkout da API
+        uses: actions/checkout@v4
+        with:
+          repository: tharciosantos/devlinks-api
+          path: api
 
       - name: ⚙️ Configurar Node.js
         uses: actions/setup-node@v4
@@ -22,11 +29,12 @@ jobs:
       - name: 🤖 Executar Testes Cypress
         uses: cypress-io/github-action@v7
         with:
-          start: npm run dev
-          wait-on: 'http://localhost:5173'
-          wait-on-timeout: 60
+          install: npm ci
+          cmd: bash scripts/ci-local.sh
+          wait-on: 'http://localhost:5173,http://localhost:3000/'
+          wait-on-timeout: 300
         env:
-          VITE_API_URL: https://minha-api-lih7.onrender.com
+          VITE_API_URL: http://localhost:3000
 
       - name: 📸 Salvar Screenshots da Falha
         uses: actions/upload-artifact@v4
