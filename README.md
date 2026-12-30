@@ -46,7 +46,7 @@ Escolhas que moldam a SPA — cada uma com o porquê, inclusive as limitações.
 | **Axios interceptando o JWT** | O request interceptor lê o token e injeta `Authorization: Bearer`; o response interceptor transforma `data.message` em toast | Cada página chamando o token à mão é uma chance de esquecer numa rota nova. O interceptor garante que nenhuma chamada autenticada saia sem token, e centraliza o erro numa mensagem só |
 | **Guarda de rota só pela presença do token** | `RotaPrivada` redireciona para `/` se não há token no `localStorage` | O front não consegue validar um JWT — quem valida é a API. A guarda evita abrir uma tela que já nasceria vazia; o 401 da API é a barreira real. A limitação está declarada: com token expirado, a tela abre e o erro aparece na primeira consulta |
 | **Validação de URL no cliente antes de enviar** | `urlSegura()` aceita apenas `http:` e `https:`; `new URL()` barra o resto | O `<a href>` da página pública renderiza o link como está. Sem filtro, um `javascript:` salvo na API viraria XSS quando alguém abrisse o perfil. A API também valida, mas aqui é a barreira que protege quem abre a página |
-| **Dois routers de perfil reaproveitando a view** | `/p/:id` busca com TanStack Query; `/p/:username` com `useState`/`useEffect`. Os dois renderizam o mesmo `PerfilPublicoView` | A `:id` é a rota que o dashboard compartilha. A `:username` ficou de uma exploração de URLs amigáveis e manteve o estado manual — é uma duplicação consciente, com consolidação em aberto |
+| **Dois componentes de perfil reaproveitando a view** | `/p/:id` (`PerfilPublico`) busca com TanStack Query; `/p/:username` (`PublicProfile`) com `useState`/`useEffect`. Os dois renderizam o mesmo `PerfilPublicoView` | A `:id` é a rota que o dashboard compartilha e, por vir primeiro em `src/App.jsx` com o mesmo padrão de segmento, captura todas as URLs `/p/*`. A `:username` ficou preservada de uma exploração de URLs amigáveis — é código legado inalcançável na prática, com consolidação em aberto |
 
 ---
 
@@ -77,7 +77,7 @@ Escolhas que moldam a SPA — cada uma com o porquê, inclusive as limitações.
 ### Perfil público
 
 - **Rota por id** (`/p/:id`) — o endereço que o botão "Ver perfil público" do dashboard abre e que o dono compartilha. Usa TanStack Query e tem estado de erro dedicado.
-- **Rota por username** (`/p/:username`) como implementação alternativa, preservada de uma exploração de URLs amigáveis.
+- **Rota por username** (`/p/:username`) — declarada após `/p/:id` em `src/App.jsx` como resquício de uma exploração de URLs amigáveis; na prática, `/p/:id` captura todas as URLs `/p/*`.
 - **Visual terminal** — fonte monoespaçada, tema escuro definido por tokens em `src/index.css`, sem dependência de biblioteca de componentes.
 
 ---
@@ -93,7 +93,7 @@ Escolhas que moldam a SPA — cada uma com o porquê, inclusive as limitações.
 | HTTP | Axios, com interceptores de token e erro |
 | Estilo | Tailwind CSS 4 (`@theme` com tokens de cor) |
 | Feedback | React Hot Toast |
-| E2E | Cypress 15 + GitHub Actions |
+| E2E | Cypress 16 + GitHub Actions |
 | Deploy | Vercel (SPA com rewrite em `vercel.json`) |
 
 ---
@@ -115,8 +115,10 @@ npm run dev                 # http://localhost:5173
 | Variável | Descrição |
 |---|---|
 | `VITE_API_URL` | URL base da API (`http://localhost:3000` ou `https://minha-api-lih7.onrender.com`) |
+| `CI_E2E_USER` | E-mail do usuário usado nos testes E2E do Cypress (obrigatório ao rodar `cypress` localmente) |
+| `CI_E2E_PASS` | Senha do usuário usado nos testes E2E do Cypress (obrigatório ao rodar `cypress` localmente) |
 
-O Axios cai em `http://localhost:3000` quando a variável não existe, mas **as páginas de perfil público leem `VITE_API_URL` direto** — sem ela, `/p/:id` e `/p/:username` não carregam. Configure sempre.
+O Axios cai em `http://localhost:3000` quando `VITE_API_URL` não existe, mas **as páginas de perfil público leem `VITE_API_URL` direto** — sem ela, `/p/:id` e `/p/:username` não carregam. Configure sempre.
 
 Para subir a API localmente, o passo a passo está no [README da DevLinks API](https://github.com/tharciosantos/devlinks-api#como-executar-localmente).
 
@@ -128,13 +130,13 @@ Para subir a API localmente, o passo a passo está no [README da DevLinks API](h
 | `npm run build` | Build de produção em `dist/` |
 | `npm run preview` | Serve o build localmente |
 | `npm run lint` | ESLint (flat config, com plugins de React e Cypress) |
-| `npx cypress open` / `npx cypress run` | Testes E2E, com o `npm run dev` aberto |
+| `npx cypress open` / `npx cypress run` | Testes E2E, com `npm run dev`, API acessível e `CI_E2E_USER`/`CI_E2E_PASS` exportadas |
 
 ---
 
 ## Qualidade
 
-O CI (`.github/workflows/cypress.yml`) roda a suíte E2E no Ubuntu a cada push e PR para a `main`, sobe o Vite, aponta `VITE_API_URL` para a API publicada e guarda screenshots quando algo falha.
+O CI (`.github/workflows/cypress.yml`) roda a suíte E2E no Ubuntu a cada push e PR para a `main`: faz checkout de `tharciosantos/devlinks-api`, sobe via `scripts/ci-local.sh` um MongoDB em memória com usuário de seed + Express local (`http://localhost:3000`) e o Vite (`http://localhost:5173`), injeta `CI_E2E_USER` e `CI_E2E_PASS` no Cypress (sem depender da instância pública no Render) e guarda screenshots quando algo falha.
 
 A suíte tem **2 testes** em `cypress/e2e/login.cy.js`:
 
@@ -144,9 +146,8 @@ A suíte tem **2 testes** em `cypress/e2e/login.cy.js`:
 **Lacunas declaradas:**
 
 - **Não cobre** cadastro, login inválido, upload de avatar, logout nem o perfil público.
-- **Depende de um usuário de teste e da API externa.** A API é gratuita e pode estar em cold start: por isso o `cy.wait` usa timeout de 30s.
-- **As credenciais do teste estão fixas no arquivo do Cypress.** Isso não vaza segredo de servidor, mas amarra a suíte a uma conta específica. Mover para `cypress.env.json` ou variáveis do CI está nos próximos passos.
 - **Sem testes de componente nem unitários** — o que existe é a suíte E2E.
+- **Execução local do Cypress** exige uma instância da API acessível e as variáveis `CI_E2E_USER` e `CI_E2E_PASS` exportadas no ambiente.
 
 ---
 
@@ -157,6 +158,7 @@ A suíte tem **2 testes** em `cypress/e2e/login.cy.js`:
 
 ```text
 devlinks-web/
+├── public/                # favicon.ico e og-image.png (Open Graph)
 ├── src/
 │   ├── pages/             # Login, Cadastro, Dashboard, PerfilPublico
 │   ├── components/        # RotaPrivada, PerfilPublicoView, PublicProfile, SkeletonDashboard
@@ -165,8 +167,12 @@ devlinks-web/
 │   ├── main.jsx           # React, QueryClient e StrictMode
 │   └── index.css          # Tailwind 4 e tokens de tema
 ├── cypress/e2e/           # Suíte E2E
+├── scripts/               # ci-local.sh (API local + Mongo em memória para o CI)
 ├── docs/                  # Capturas usadas neste README
 ├── .github/workflows/     # Pipeline de Cypress
+├── .env.example           # Exemplo de variáveis de ambiente
+├── cypress.config.js      # Configuração E2E e env do Cypress
+├── eslint.config.js       # ESLint (flat config)
 ├── vercel.json            # Rewrite da SPA
 └── vite.config.js
 ```
@@ -178,7 +184,6 @@ devlinks-web/
 ## Próximos passos
 
 - Ampliar a suíte E2E para cadastro, falha de login, avatar, logout e perfil público.
-- Mover as credenciais do Cypress para variáveis de ambiente do CI.
 - Tratar sessão expirada: ao receber `401`, limpar o token e voltar ao login.
 - Consolidar as duas rotas de perfil público numa implementação.
 - Adicionar scripts de Cypress ao `package.json`.
