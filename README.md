@@ -22,9 +22,13 @@ Um desenvolvedor quer uma página só com seus links — GitHub, LinkedIn, portf
 
 Na tela de login há um botão **"Acesso Rápido de Demonstração (1-Clique)"** que entra numa conta com links já cadastrados.
 
-> A API roda no plano gratuito do Render, que suspende a instância após **15 minutos sem acesso**.
-> A primeira ação depois disso — um login, um link novo — pode levar **20 a 30 segundos**. Se o botão
-> de demonstração demorar, é o cold start da API, não o front-end.
+> **Primeiro acesso** — Após 15 minutos sem uso, o Render pode suspender a API. Aguarde de 20 a 30 segundos para a primeira resposta.
+
+Para testar a API diretamente, siga o [roteiro de cadastro e autenticação](https://github.com/tharciosantos/devlinks-api#rotas-de-api) com uma conta própria.
+
+### Como a interface acompanha as alterações
+
+O painel busca o perfil na API REST com TanStack Query. Quando a API confirma uma alteração de avatar, profissão ou links, a interface invalida a consulta `meu-perfil`. A nova consulta atualiza a foto, a lista e o contador de links a partir da mesma resposta.
 
 ### Telas
 
